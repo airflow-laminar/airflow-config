@@ -41,8 +41,9 @@ class _OperatorDefaults(BaseModel, extra="allow"):
 
 def _instantiate_task_defaults(args: TaskArgs):
     # Older airflow-pydantic versions have no native values to construct.
-    if hasattr(args, "instantiate_kwargs"):
-        return args.instantiate_kwargs()
+    instantiate_kwargs = getattr(args, "instantiate_kwargs", None)
+    if instantiate_kwargs is not None:
+        return instantiate_kwargs()
     return args.model_dump(exclude_unset=True)
 
 
