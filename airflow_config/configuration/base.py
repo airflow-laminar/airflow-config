@@ -8,7 +8,8 @@ from shutil import which
 from subprocess import run
 from typing import TYPE_CHECKING, Literal
 
-from airflow_pydantic import BaseModel, Dag, DagArgs, ImportPath, TaskArgs
+from airflow_pydantic import BaseModel, Dag, DagArgs, ImportPath, Task, TaskArgs
+from airflow_pydantic.migration import _airflow_3
 
 if TYPE_CHECKING:
     from airflow.providers.standard.operators.empty import EmptyOperator
@@ -36,6 +37,22 @@ class _Templates(BaseModel):
 
 class _OperatorDefaults(BaseModel, extra="allow"):
     operator: ImportPath
+
+
+def _instantiate_task_defaults(args: TaskArgs):
+    # Older airflow-pydantic versions have no native values to construct.
+    instantiate_kwargs = getattr(args, "instantiate_kwargs", None)
+    if instantiate_kwargs is not None:
+        return instantiate_kwargs()
+    return args.model_dump(exclude_unset=True)
+
+
+def _operator_tasks(tasks):
+    for task in (tasks or {}).values():
+        if isinstance(task, Task):
+            yield task
+        else:
+            yield from _operator_tasks(task.tasks)
 
 
 class Configuration(BaseModel):
@@ -93,7 +110,7 @@ class Configuration(BaseModel):
                     setattr(dag, key, deepcopy(value))
 
         for dag in self.dags.values():
-            for task in (dag.tasks or {}).values():
+            for task in _operator_tasks(dag.tasks):
                 defaults = {}
                 for rule in self.default_operator_args:
                     if isinstance(task, rule.operator) or issubclass(task.operator, rule.operator):
@@ -182,7 +199,7 @@ class Configuration(BaseModel):
             # first try to see if per-dag options have default_args for subtasks
             per_dag_kwargs = self.dags[dag_kwargs["dag_id"]]
 
-            per_dag_default_args = per_dag_kwargs.default_args.model_dump(exclude_unset=True) if per_dag_kwargs.default_args else None
+            per_dag_default_args = _instantiate_task_defaults(per_dag_kwargs.default_args) if per_dag_kwargs.default_args else None
 
             # if dag is disabled directly, quit right away
             if per_dag_kwargs.enabled is False or (per_dag_kwargs.enabled is None and self.default_dag_args.enabled is False):
@@ -202,7 +219,7 @@ class Configuration(BaseModel):
 
         if per_dag_default_args is None:
             # if no per-dag-default_args, use global default_args
-            per_dag_default_args = self.default_args.model_dump(exclude_unset=True)
+            per_dag_default_args = _instantiate_task_defaults(self.default_args)
 
         # Override with args hardcoded in the DAG file
         if "default_args" in dag_kwargs:
@@ -217,7 +234,8 @@ class Configuration(BaseModel):
 
         doc_md = dag_kwargs.get("doc_md", "")
         if dag_kwargs.get("dag_id", None) in self.dags and self.dags[dag_kwargs["dag_id"]].tasks:
-            doc_md += f"\n# Code Equivalent\n```python\n{self.dags[dag_kwargs['dag_id']].render()}\n```"
+            source = self.dags[dag_kwargs["dag_id"]].render(airflow_major_version=3 if _airflow_3() else 2)
+            doc_md += f"\n# Code Equivalent\n```python\n{source}\n```"
         if doc_md:
             dag_kwargs["doc_md"] = doc_md
 
@@ -310,7 +328,7 @@ class Configuration(BaseModel):
         for dag_id, dag in self.dags.items():
             if dag.tasks:
                 rendered = dag.render(airflow_major_version=airflow_major_version)
-                if any(getattr(task.operator, "generates_dags", False) for task in dag.tasks.values()):
+                if any(getattr(task.operator, "generates_dags", False) for task in _operator_tasks(dag.tasks)):
                     rendered += (
                         '\nfor _generated_dag_id, _generated_dag in getattr(dag, "_generated_dags", {}).items():\n'
                         f"    if _generated_dag_id in {sorted(self.dags)!r} or _generated_dag_id in globals():\n"
