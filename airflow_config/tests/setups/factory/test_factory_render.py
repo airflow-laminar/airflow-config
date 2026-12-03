@@ -4,6 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from airflow_balancer.testing import pools, variables
+from airflow_pydantic import SSHTask
+from airflow_pydantic.airflow import SSHHook
 
 from airflow_config import load_config
 
@@ -311,8 +313,10 @@ def test_render_dynamic_gen(has_airflow):
 def test_render_self_host():
     cfg = load_config("config", "host")
     assert cfg.dags["example_dag"].tasks is not None
-    hook = cfg.dags["example_dag"].tasks["task_1"].ssh_hook
-    assert hook is not None
+    task = cfg.dags["example_dag"].tasks["task_1"]
+    assert isinstance(task, SSHTask)
+    hook = task.ssh_hook
+    assert isinstance(hook, SSHHook)
     assert hook.remote_host == "test_host.local"
 
 
@@ -320,8 +324,10 @@ def test_render_self_balancer_query():
     with pools(), variables({"password": "thepassword"}):
         cfg = load_config("config", "balancer")
         assert cfg.dags["example_dag"].tasks is not None
-        hook = cfg.dags["example_dag"].tasks["task_1"].ssh_hook
-        assert hook is not None
+        task = cfg.dags["example_dag"].tasks["task_1"]
+        assert isinstance(task, SSHTask)
+        hook = task.ssh_hook
+        assert isinstance(hook, SSHHook)
         assert hook.remote_host == "server2.local"
         with TemporaryDirectory() as tmp_dir:
             cfg.generate(tmp_dir, airflow_major_version=2)
