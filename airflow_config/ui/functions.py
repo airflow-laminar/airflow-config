@@ -5,7 +5,8 @@ from collections.abc import Sequence
 from logging import getLogger
 from pathlib import Path
 
-from hydra.errors import InstantiationException
+from hydra.errors import HydraException
+from omegaconf.errors import OmegaConfBaseException
 
 from airflow_config import ConfigNotFoundError, load_config
 
@@ -50,7 +51,7 @@ def get_configs_from_yaml(yaml: str | Path, overrides: Sequence[str]) -> str:
     yaml_file = Path(yaml).resolve()
     try:
         cfg = load_config(str(yaml_file.parent.name), yaml_file.name, overrides=list(overrides), basepath=str(yaml_file))
-    except (ConfigNotFoundError, InstantiationException):
+    except (ConfigNotFoundError, HydraException, OmegaConfBaseException):
         log.exception(f"Error loading YAML file {yaml}")
         return ""
     if not cfg:
