@@ -73,6 +73,14 @@ class TestPluginFunctions:
             == '{\n  "default_task_args": {\n    "owner": "test",\n    "email": [\n      "myemail@myemail.com"\n    ],\n    "email_on_failure": false,\n    "email_on_retry": false,\n    "retries": 0,\n    "depends_on_past": false\n  },\n  "default_dag_args": {\n    "schedule": "PT1H",\n    "start_date": "2024-01-01T00:00:00",\n    "catchup": false,\n    "tags": [\n      "utility",\n      "test"\n    ]\n  },\n  "dags": {\n    "example_dag": {\n      "description": "this is an example dag",\n      "schedule": "0 3 * * *",\n      "start_date": "2024-01-01T00:00:00",\n      "default_args": {\n        "owner": "custom_owner",\n        "email": [\n          "myemail@myemail.com"\n        ],\n        "email_on_failure": false,\n        "email_on_retry": false,\n        "retries": 0,\n        "depends_on_past": false\n      },\n      "catchup": false,\n      "tags": [\n        "utility",\n        "test"\n      ],\n      "dag_id": "example_dag",\n      "tasks": {\n        "task_1": {\n          "do_xcom_push": true,\n          "ssh_hook": {\n            "remote_host": "test",\n            "username": "test",\n            "port": 22,\n            "cmd_timeout": 10,\n            "keepalive_interval": 30,\n            "banner_timeout": 30.0\n          },\n          "ssh_conn_id": "test",\n          "command": "test",\n          "cmd_timeout": 10,\n          "environment": {\n            "test": "test"\n          },\n          "get_pty": true,\n          "task_id": "task_1"\n        },\n        "task_2": {\n          "python_callable": "airflow_config.tests.conftest.should_short_circuit",\n          "task_id": "task_2",\n          "dependencies": [\n            "task_1"\n          ]\n        },\n        "task_3": {\n          "bash_command": "echo \'1\'",\n          "task_id": "task_3",\n          "dependencies": [\n            "task_2"\n          ]\n        },\n        "task_4": {\n          "bash_command": "echo `pwd`",\n          "task_id": "task_4",\n          "dependencies": [\n            "task_3"\n          ]\n        },\n        "task_5": {\n          "python_callable": "airflow_config.tests.setups.utils.print_hello.print_hello",\n          "op_args": [],\n          "op_kwargs": {},\n          "templates_dict": {},\n          "templates_exts": null,\n          "show_return_value_in_logs": true,\n          "task_id": "task_5",\n          "dependencies": [\n            "task_4"\n          ]\n        }\n      }\n    },\n    "example_dag2": {\n      "schedule": "0 4 * * *",\n      "start_date": "2024-01-01T00:00:00",\n      "default_args": {\n        "owner": "custom_owner2",\n        "email": [\n          "myemail@myemail.com"\n        ],\n        "email_on_failure": false,\n        "email_on_retry": false,\n        "retries": 0,\n        "depends_on_past": false\n      },\n      "catchup": false,\n      "tags": [\n        "utility",\n        "test"\n      ],\n      "dag_id": "example_dag2",\n      "tasks": {\n        "task_1": {\n          "bash_command": "echo \\"1\\"",\n          "task_id": "task_1"\n        },\n        "task_2": {\n          "bash_command": "echo 2",\n          "task_id": "task_2",\n          "dependencies": [\n            "task_1"\n          ]\n        },\n        "task_3": {\n          "bash_command": "echo 3",\n          "task_id": "task_3",\n          "dependencies": [\n            "task_1"\n          ]\n        }\n      }\n    },\n    "example_dag3": {\n      "schedule": "0 5 * * *",\n      "start_date": "2024-01-01T00:00:00",\n      "default_args": {\n        "owner": "test",\n        "email": [\n          "myemail@myemail.com"\n        ],\n        "email_on_failure": false,\n        "email_on_retry": false,\n        "retries": 0,\n        "depends_on_past": false\n      },\n      "catchup": false,\n      "tags": [\n        "utility",\n        "test"\n      ],\n      "dag_id": "example_dag3"\n    }\n  }\n}'
         )
 
+    def test_plugin_functions_get_configs_unresolvable(self, tmp_path):
+        from airflow_config.ui.functions import get_configs_from_yaml
+
+        config = tmp_path / "config" / "unresolvable.yaml"
+        config.parent.mkdir()
+        config.write_text("# @package _global_\n_target_: airflow_config.Configuration\nenv: ${not_registered:}\n")
+        assert get_configs_from_yaml(config, []) == ""
+
 
 class TestPluginFunctionsDagsFolder:
     def test_get_dags_folder_prefers_environment(self, monkeypatch):
@@ -107,6 +115,13 @@ class TestStandaloneUI:
         assert response.status_code == 200
         assert "airflow-config" in response.text
         assert "yaml file not specified" in client.get("/yaml").text
+
+    def test_standalone_ui_load_error(self, tmp_path):
+        from airflow_config.ui.standalone import build_app
+
+        client = TestClient(build_app())
+        response = client.get("/yaml", params={"yaml": str(tmp_path / "config" / "missing.yaml")})
+        assert "Error loading yaml" in response.text
 
     def test_launch(self):
         with patch("uvicorn.run") as mock_run:

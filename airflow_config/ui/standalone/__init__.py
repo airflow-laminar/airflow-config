@@ -89,6 +89,8 @@ def build_app(*, dependencies: list[Any] | None = None) -> FastAPI:
         if not yaml:
             return templates.TemplateResponse(request, "500.html", {"yaml": "- yaml file not specified", **fab_common_mock})
         config = get_configs_from_yaml(yaml, overrides=overrides or [])
+        if not config:
+            return templates.TemplateResponse(request, "500.html", {"yaml": yaml, **fab_common_mock})
         return templates.TemplateResponse(request, "yaml.html", {"config": config, **fab_common_mock})
 
     return app
