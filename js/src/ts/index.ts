@@ -20,5 +20,14 @@ document.addEventListener("DOMContentLoaded", () => {
   json_viewer.setAttribute("expand-icon-type", "square");
   json_viewer.setAttribute("show-toolbar", "true");
   json_viewer.setAttribute("show-data-types", "false");
+  // The viewer has no automatic theme, so follow the browser's color scheme.
+  const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+  const applyColorScheme = () =>
+    json_viewer.setAttribute(
+      "theme",
+      darkScheme.matches ? "default-dark" : "default-light",
+    );
+  applyColorScheme();
+  darkScheme.addEventListener("change", applyColorScheme);
   root.appendChild(json_viewer);
 });

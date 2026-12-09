@@ -1,0 +1,64 @@
+/* Dark overrides for the Airflow 2 styles above, following the browser's color scheme like the Airflow 3 UI. */
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: Canvas;
+    color: CanvasText;
+  }
+  a,
+  a:hover,
+  a:focus {
+    color: LinkText;
+  }
+  hr,
+  legend {
+    border-color: #8885;
+  }
+  .text-muted {
+    color: #c5cbd3;
+  }
+  code,
+  pre {
+    background-color: #ffffff14;
+    color: inherit;
+  }
+  .table > thead > tr > th {
+    background-color: #ffffff14;
+    border-bottom-color: #8885;
+  }
+  .table > tbody > tr > td,
+  .table > tbody > tr > th,
+  .table-bordered,
+  .table-bordered > tbody > tr > td {
+    border-color: #8885;
+  }
+  .table .table,
+  .table-striped > tbody > tr:nth-child(odd) {
+    background-color: transparent;
+  }
+  .table-striped > tbody > tr:nth-child(2n) {
+    background-color: #ffffff0a;
+  }
+  .table-hover > tbody > tr:hover {
+    background-color: #ffffff14;
+  }
+  .form-control,
+  .btn-default,
+  input,
+  select,
+  textarea,
+  button {
+    background-color: Field;
+    border-color: #8887;
+    color: FieldText;
+  }
+  .form-control[disabled],
+  .form-control[readonly] {
+    background-color: #ffffff0a;
+    color: #c5cbd3;
+  }
+  .alert-danger {
+    background-color: #4a1f1f;
+    border-color: #7a3030;
+    color: #ffc9c9;
+  }
+}
